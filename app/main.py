@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse
 
 from .graph import GraphValidationError
 from .orchestrator import DrillManager
-from .schemas import DrillCreate, ProgressEvent, ServiceReport
+from .schemas import DrillCreate, ProgressEvent, ServiceReport, WriteResultEvent
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -68,6 +68,58 @@ EXAMPLE_CYCLE_INVALID: dict[str, Any] = {
     "edges": [
         {"caller": "a", "callee": "b"},
         {"caller": "b", "callee": "a"},
+    ],
+}
+
+# 演示 A“下游拒收”：caller 同时依赖三个服务，flaky 一律 503 拒收
+# （caller 按 write_attempts 重试到上限），sluggish 慢响应、healthy 正常。
+# 关键观察：flaky 失败不短路，sluggish/healthy 仍用空闲在途名额完成写入；
+# caller 最终因存在未获回执的依赖以码 2 退出（finalize_failed_write_not_acknowledged）。
+EXAMPLE_REJECT: dict[str, Any] = {
+    "name": "downstream-reject-drill",
+    "parallel_limit": 2,
+    "startup_timeout_seconds": 20,
+    "services": [
+        {
+            "name": "caller",
+            "grace_seconds": 30,
+            "finalize_delay_seconds": 0.0,
+            "write_attempts": 3,
+            "write_timeout_seconds": 2.0,
+        },
+        {"name": "flaky", "grace_seconds": 10, "reject_writes": True},
+        {"name": "sluggish", "grace_seconds": 10, "last_write_delay_seconds": 1.2},
+        {"name": "healthy", "grace_seconds": 10},
+    ],
+    "edges": [
+        {"caller": "caller", "callee": "flaky"},
+        {"caller": "caller", "callee": "sluggish"},
+        {"caller": "caller", "callee": "healthy"},
+    ],
+}
+
+# 演示 B“慢响应 + 强停”：sluggish 每笔写入延迟 5s，超过 caller 的 2s 宽限；
+# 宽限到期 SIGKILL 时 healthy 的回执早已增量上报并落盘，sluggish 仍在途。
+# 关键观察：强停后 healthy 回执仍可查，sluggish 被标 interrupted_by_force_stop，
+# caller 退出原因为 finalize_interrupted_by_force_stop。
+EXAMPLE_SLOW_FORCE: dict[str, Any] = {
+    "name": "slow-downstream-force-stop-drill",
+    "parallel_limit": 2,
+    "startup_timeout_seconds": 20,
+    "services": [
+        {
+            "name": "caller",
+            "grace_seconds": 2.0,
+            "finalize_delay_seconds": 0.0,
+            "write_attempts": 2,
+            "write_timeout_seconds": 3.0,
+        },
+        {"name": "sluggish", "grace_seconds": 10, "last_write_delay_seconds": 5.0},
+        {"name": "healthy", "grace_seconds": 10},
+    ],
+    "edges": [
+        {"caller": "caller", "callee": "sluggish"},
+        {"caller": "caller", "callee": "healthy"},
     ],
 }
 
@@ -122,8 +174,14 @@ async def examples() -> dict[str, Any]:
     return {
         "parallel_clean": EXAMPLE_PARALLEL,
         "grace_timeout_and_ignore_kill": EXAMPLE_KILL,
+        "downstream_reject": EXAMPLE_REJECT,
+        "slow_downstream_force_stop": EXAMPLE_SLOW_FORCE,
         "cycle_rejected_invalid": EXAMPLE_CYCLE_INVALID,
-        "note": "cycle_rejected_invalid 提交后应收到 400；前两个可直接创建并启动。",
+        "note": (
+            "cycle_rejected_invalid 提交后应收到 400；"
+            "downstream_reject 演示依赖拒收（失败不影响其他依赖、最终码 2）；"
+            "slow_downstream_force_stop 演示慢响应触发强停（回执仍可查、未完成依赖被标出）。"
+        ),
     }
 
 
@@ -241,6 +299,47 @@ async def service_progress(drill_id: str, name: str, event: ProgressEvent) -> di
         raise HTTPException(status_code=404, detail=f"service '{name}' not found")
     manager.apply_progress(drill, name, event.model_dump())
     return {"ok": True}
+
+
+@app.post(
+    "/api/drills/{drill_id}/services/{name}/write-result",
+    tags=["sample-callback"],
+    summary="样例服务增量回传单依赖写入结论（每完成一个依赖即调用，自动）",
+)
+async def service_write_result(
+    drill_id: str, name: str, event: WriteResultEvent
+) -> dict[str, Any]:
+    """增量回执通道：样例每拿到一个依赖的最终结论（成功/重试耗尽）就立即上报。
+
+    因此其他依赖还在等待或在途时，已完成的回执通过
+    GET /api/drills/{id}/services/{name}/write-results 即可查询；
+    即使进程随后被 SIGKILL，这些回执也已保存在控制面。
+    """
+    manager: DrillManager = app.state.manager
+    drill = manager.get(drill_id)
+    if drill is None:
+        raise HTTPException(status_code=404, detail=f"drill '{drill_id}' not found")
+    if name not in drill.services:
+        raise HTTPException(status_code=404, detail=f"service '{name}' not found")
+    manager.apply_write_result(drill, name, event.model_dump())
+    return {"ok": True, "accepted": name, "target": event.target, "state": event.state}
+
+
+@app.get(
+    "/api/drills/{drill_id}/services/{name}/write-results",
+    tags=["drills"],
+    summary="按依赖查询某服务的最后一笔写入结果（强停后仍可查，未完成依赖显式标出）",
+)
+async def service_write_results(drill_id: str, name: str) -> dict[str, Any]:
+    manager: DrillManager = app.state.manager
+    drill = manager.get(drill_id)
+    if drill is None:
+        raise HTTPException(status_code=404, detail=f"drill '{drill_id}' not found")
+    if name not in drill.services:
+        raise HTTPException(status_code=404, detail=f"service '{name}' not found in drill '{drill_id}'")
+    result = manager.get_write_results(drill, name)
+    assert result is not None
+    return result
 
 
 # 便于 `python -m app.main` 直接启动

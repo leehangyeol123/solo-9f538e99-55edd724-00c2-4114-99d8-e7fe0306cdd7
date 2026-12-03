@@ -68,6 +68,9 @@
   .pill { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; }
   .pill.ok { background: rgba(52,211,153,.2); color: var(--ok); }
   .pill.bad { background: rgba(248,113,113,.2); color: var(--bad); }
+  .pill.wait { background: rgba(148,163,184,.2); color: var(--muted); }
+  .pill.run { background: rgba(56,189,248,.2); color: var(--accent); }
+  .pill.stop { background: rgba(251,191,36,.25); color: var(--warn); }
   details { margin-top: 4px; }
   summary { cursor: pointer; color: var(--muted); font-size: 11.5px; }
   .events { max-height: 180px; overflow:auto; background:#0b1220; border-radius:6px; padding:6px 10px;
@@ -97,6 +100,10 @@
       <div class="row">
         <button onclick="loadExample('parallel_clean')">载入：并行正常收尾</button>
         <button onclick="loadExample('grace_timeout_and_ignore_kill')">载入：超时强停+忽略SIGTERM</button>
+      </div>
+      <div class="row">
+        <button onclick="loadExample('downstream_reject')">载入：下游拒收（不短路/码2）</button>
+        <button onclick="loadExample('slow_downstream_force_stop')">载入：慢响应+强停（回执保留/标未完成）</button>
         <button onclick="loadExample('cycle_rejected_invalid')">载入：成环（应被拒绝）</button>
       </div>
       <div class="row">
@@ -193,21 +200,41 @@ async function selectDrill(id) {
   const r = await fetch(`/api/drills/${id}`); renderDetail(await r.json());
 }
 
-function receiptHtml(rc) {
-  const cls = rc.ok ? "ok" : "bad";
-  const pill = rc.ok ? '<span class="pill ok">回执成功</span>' : '<span class="pill bad">无成功回执</span>';
-  return `<div class="receipt ${cls}">
-    <div class="rt"><b>→ ${esc(rc.target)}</b> ${pill}
+const WRITE_STATE_LABEL = {
+  pending: "等待中",
+  in_flight: "请求在途",
+  acknowledged: "已收到回执",
+  failed_attempts_exhausted: "重试耗尽失败",
+  interrupted_by_force_stop: "强停打断未完成",
+};
+const WRITE_STATE_PILL = {
+  pending: "wait", in_flight: "run", acknowledged: "ok",
+  failed_attempts_exhausted: "bad", interrupted_by_force_stop: "stop",
+};
+
+function writeResultHtml(rc) {
+  const state = rc.state || (rc.ok ? "acknowledged" : "in_flight");
+  const pill = WRITE_STATE_PILL[state] || "wait";
+  const borderCls = state === "acknowledged" ? "ok"
+    : (state === "interrupted_by_force_stop" ? "" : "bad");
+  return `<div class="receipt ${borderCls}">
+    <div class="rt"><b>→ ${esc(rc.target)}</b>
+      <span class="pill ${pill}">${esc(WRITE_STATE_LABEL[state] || state)}</span>
       <span class="muted">HTTP ${esc(rc.status_code ?? "—")}</span>
       <span class="muted">${rc.latency_ms != null ? rc.latency_ms + " ms" : ""}</span>
-      <span class="muted">尝试 ${esc(rc.attempts)}</span>
+      <span class="muted">尝试 ${esc(rc.attempts ?? 0)}</span>
     </div>
     ${rc.error ? `<div class="muted" style="color:var(--bad);margin-top:2px">${esc(rc.error)}</div>` : ""}
     ${rc.response ? `<details><summary>回执内容</summary><div class="events">${esc(JSON.stringify(rc.response, null, 2))}</div></details>` : ""}
   </div>`;
 }
 
-function reasonClass(r) { return (r || "").startsWith("sigkill") || (r||"").startsWith("finalize_failed") || (r||"").startsWith("terminated") ? "reason-kill" : "reason-ok"; }
+function receiptHtml(rc) {
+  // 兼容旧数据：没有 state 字段时按 ok 推断
+  return writeResultHtml(rc);
+}
+
+function reasonClass(r) { return (r || "").startsWith("sigkill") || (r||"").startsWith("finalize_failed") || (r||"").startsWith("finalize_interrupted") || (r||"").startsWith("terminated") ? "reason-kill" : "reason-ok"; }
 
 function renderDetail(d) {
   const active = ["created","starting","running"].includes(d.status);
@@ -220,7 +247,11 @@ function renderDetail(d) {
       <td class="mono">${s.sigkill_at ? `<span style="color:var(--bad)">${fmtTime(s.sigkill_at)}</span>` : '<span class="muted">未发</span>'}</td>
       <td class="mono">${fmtTime(s.exit_at)}<br>code=${esc(s.exit_code??"—")}<br>
         <span class="${reasonClass(s.exit_reason)}">${esc(s.exit_reason ?? "—")}</span></td>
-      <td>${(s.write_receipts||[]).length ? s.write_receipts.map(receiptHtml).join("") : '<span class="muted">无（未执行写入）</span>'}
+      <td>${(s.write_results&&s.write_results.length)
+            ? s.write_results.map(writeResultHtml).join("")
+            : ((s.write_receipts||[]).length ? s.write_receipts.map(receiptHtml).join("")
+               : '<span class="muted">无（未执行写入）</span>')}
+          <div class="muted" style="margin-top:4px">按依赖查询：<code>GET /api/drills/${esc(d.id)}/services/${esc(s.name)}/write-results</code></div>
           <details><summary>收到的写入 (${(s.received_writes||[]).length})</summary>
             <div class="events">${esc(JSON.stringify(s.received_writes||[], null, 2))}</div></details>
           <details><summary>进程事件流 (${s.events.length})</summary>

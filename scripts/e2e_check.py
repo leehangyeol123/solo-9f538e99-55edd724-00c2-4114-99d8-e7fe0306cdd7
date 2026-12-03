@@ -14,13 +14,19 @@
      - 时间区间证明真实并行（最大重叠 >=2）且任一时刻在关停数 <= parallel_limit；
      - 没有任何 SIGKILL；日志可见 SIGTERM/写入记录；
   3. 宽限超时强停 + 忽略 SIGTERM + 强停后下游仍被解锁：
-     - slow(grace 1.2, delay 6) 约 1.2s 后被 SIGKILL，无回执；
+     - slow(grace 1.2, delay 6) 约 1.2s 后被 SIGKILL；它对 down 的写入若在
+       强停前完成则回执保留可查（新语义），未完成则标 interrupted；
      - stubborn(ignore_sigterm, grace 1.0) 约 1.0s 后被 SIGKILL；
      - slow 的下游 down 等 slow 被回收后正常收尾 -> store 正常。
+  4. 下游拒收：一个依赖 503 拒收、一个慢响应、一个健康；
+     拒收依赖重试耗尽失败不短路，健康/慢依赖仍完成写入；caller 最终码 2。
+  5. 慢响应 + 强停：慢依赖在途时 caller 宽限到期被 SIGKILL；
+     已完成依赖的回执强停后仍可查，慢依赖显式标 interrupted_by_force_stop。
 """
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -264,10 +270,19 @@ def scenario_kill(client: httpx.Client) -> None:
     check("slow: SIGTERM 后宽限 ~1.2s 发 SIGKILL", slow["sigkill_at"] is not None
           and 1.0 <= delta_slow <= 2.4, f"term->kill={delta_slow:.3f}s")
     check("slow: 退出码 -9 (SIGKILL)", slow["exit_code"] == -9, f"code={slow['exit_code']}")
-    check("slow: 退出原因=宽限到期强停（收尾未完成）",
-          slow["exit_reason"] == "sigkill_after_grace__finalize_incomplete",
+    # 新语义：slow 收尾延时 6s 期间不会发起写入，因此对 down 的写入从未发出，
+    # 写结果应被显式标为 interrupted_by_force_stop，退出原因精确到“收尾被强停打断”
+    slow_results = {r["target"]: r for r in slow.get("write_results", [])}
+    check("slow: 未完成的依赖被显式标出 interrupted_by_force_stop",
+          "down" in slow_results
+          and slow_results["down"].get("state") == "interrupted_by_force_stop",
+          f"write_results={slow.get('write_results')}")
+    check("slow: 退出原因=收尾被强停打断（精确分类）",
+          slow["exit_reason"] == "finalize_interrupted_by_force_stop",
           f"reason={slow['exit_reason']} started_finalize={slow['finalize_started_at']}")
-    check("slow: 被强停前未发出任何回执", slow["write_receipts"] == [], f"receipts={len(slow['write_receipts'])}")
+    check("slow: 强停前没有任何成功回执",
+          all(not r.get("ok") for r in slow.get("write_results", [])),
+          f"write_results={slow.get('write_results')}")
     check("slow: 事件流含 sigterm_sent 与 sigkill_sent",
           any(e["event"] == "sigterm_sent" for e in slow["events"])
           and any(e["event"] == "sigkill_sent" for e in slow["events"]))
@@ -299,6 +314,186 @@ def scenario_kill(client: httpx.Client) -> None:
     return did
 
 
+# ---------------------------------------------------------------- 场景 4
+def scenario_reject(client: httpx.Client) -> None:
+    print("\n[场景 4] 下游拒收不短路：其他依赖仍用空闲名额写入，最终码 2")
+    cfg = {
+        "name": "downstream-reject",
+        "parallel_limit": 2,
+        "startup_timeout_seconds": 20,
+        "services": [
+            {"name": "caller", "grace_seconds": 30, "write_attempts": 3,
+             "write_timeout_seconds": 2.0},
+            {"name": "flaky", "grace_seconds": 10, "reject_writes": True},
+            {"name": "sluggish", "grace_seconds": 10, "last_write_delay_seconds": 1.2},
+            {"name": "healthy", "grace_seconds": 10},
+        ],
+        "edges": [
+            {"caller": "caller", "callee": "flaky"},
+            {"caller": "caller", "callee": "sluggish"},
+            {"caller": "caller", "callee": "healthy"},
+        ],
+    }
+    r = client.post("/api/drills", json=cfg)
+    r.raise_for_status()
+    did = r.json()["id"]
+    print(f"  drill_id={did}")
+    r = client.post(f"/api/drills/{did}/start")
+    r.raise_for_status()
+
+    drill = wait_terminal(client, did, timeout=60)
+    check("演练到达 completed", drill["status"] == "completed",
+          f"status={drill['status']} error={drill.get('error')}")
+    sm = service_map(drill)
+    caller = sm["caller"]
+    results = {r["target"]: r for r in caller.get("write_results", [])}
+    check("caller: 三个依赖都有写结果（不只是失败的那个）",
+          set(results) == {"flaky", "sluggish", "healthy"}, f"targets={list(results)}")
+
+    flaky = results.get("flaky", {})
+    check("flaky: 拒收导致重试耗尽（3 次尝试均 503）",
+          flaky.get("state") == "failed_attempts_exhausted"
+          and flaky.get("ok") is False
+          and flaky.get("attempts") == 3
+          and flaky.get("status_code") == 503,
+          f"flaky={flaky}")
+
+    healthy = results.get("healthy", {})
+    check("healthy: 拒收不影响健康依赖，仍拿到成功回执",
+          healthy.get("state") == "acknowledged" and healthy.get("ok") is True
+          and healthy.get("status_code") == 200,
+          f"healthy={healthy}")
+    sluggish = results.get("sluggish", {})
+    check("sluggish: 慢响应依赖同样完成写入",
+          sluggish.get("state") == "acknowledged" and sluggish.get("ok") is True,
+          f"sluggish={sluggish}")
+    check("sluggish: 实测耗时反映 1.2s 慢响应",
+          sluggish.get("latency_ms") is not None and sluggish["latency_ms"] >= 1100,
+          f"latency_ms={sluggish.get('latency_ms')}")
+
+    check("caller: 存在未获回执依赖 -> 退出码 2",
+          caller["exit_code"] == 2, f"code={caller['exit_code']}")
+    check("caller: 退出原因=finalize_failed_write_not_acknowledged",
+          caller["exit_reason"] == "finalize_failed_write_not_acknowledged",
+          f"reason={caller['exit_reason']}")
+
+    # 健康/慢依赖确实收到了写入（接收侧交叉核对）
+    check("healthy 实际收到 caller 的写入",
+          {w.get("from") for w in sm["healthy"]["received_writes"]} == {"caller"},
+          f"received={sm['healthy']['received_writes']}")
+    check("sluggish 实际收到 caller 的写入",
+          {w.get("from") for w in sm["sluggish"]["received_writes"]} == {"caller"},
+          f"received={sm['sluggish']['received_writes']}")
+    check("flaky 拒收模式下不留任何接收记录",
+          sm["flaky"]["received_writes"] == [],
+          f"received={sm['flaky']['received_writes']}")
+
+    # 按依赖查询接口（终态后）
+    q = client.get(f"/api/drills/{did}/services/caller/write-results")
+    check("write-results 查询接口 200 且含 expected_targets",
+          q.status_code == 200 and set(q.json().get("expected_targets", []))
+          == {"flaky", "sluggish", "healthy"}, f"body={q.text[:200]}")
+    check("write-results 查询含三种终态",
+          {r["state"] for r in q.json()["write_results"]}
+          == {"failed_attempts_exhausted", "acknowledged"},
+          f"states={[r['state'] for r in q.json()['write_results']]}")
+
+    # 在途上限证据：同一调用方最多 2 笔并发。健康依赖 ~50ms 完成，
+    # 慢依赖占用一个名额 >1.1s；若上限是 1，healthy 必须等 sluggish 完成
+    # （其 finished_at 会晚于 sluggish 开始后 1.2s）。这里验证 healthy
+    # 在 sluggish 完成之前就已拿到回执，说明存在 2 个并行名额。
+    h_fin = parse_ts(healthy.get("finished_at"))
+    s_req = parse_ts(sluggish.get("requested_at"))
+    s_fin = parse_ts(sluggish.get("finished_at"))
+    check("同一调用方实测 2 笔在途：healthy 在 sluggish 慢响应结束前已完成",
+          h_fin is not None and s_req is not None and s_fin is not None
+          and h_fin < s_fin and h_fin >= s_req,
+          f"healthy_fin={h_fin} sluggish_req={s_req} sluggish_fin={s_fin}")
+    return did
+
+
+# ---------------------------------------------------------------- 场景 5
+def scenario_slow_force(client: httpx.Client) -> None:
+    print("\n[场景 5] 慢响应触发强停：已得回执仍可查，未完成依赖显式标出")
+    cfg = {
+        "name": "slow-force-stop",
+        "parallel_limit": 2,
+        "startup_timeout_seconds": 20,
+        "services": [
+            {"name": "caller", "grace_seconds": 2.0, "write_attempts": 2,
+             "write_timeout_seconds": 3.0},
+            {"name": "sluggish", "grace_seconds": 10, "last_write_delay_seconds": 5.0},
+            {"name": "healthy", "grace_seconds": 10},
+        ],
+        "edges": [
+            {"caller": "caller", "callee": "sluggish"},
+            {"caller": "caller", "callee": "healthy"},
+        ],
+    }
+    r = client.post("/api/drills", json=cfg)
+    r.raise_for_status()
+    did = r.json()["id"]
+    print(f"  drill_id={did}")
+    r = client.post(f"/api/drills/{did}/start")
+    r.raise_for_status()
+
+    # 关键：在 caller 被强停之前/期间轮询按依赖查询接口，
+    # 验证“其他请求还在等待时即可看到已收到的回执”。
+    saw_healthy_early = False
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        q = client.get(f"/api/drills/{did}/services/caller/write-results")
+        q.raise_for_status()
+        body = q.json()
+        states = {r["target"]: r.get("state") for r in body["write_results"]}
+        if states.get("healthy") == "acknowledged" and states.get("sluggish") in (
+            "in_flight",
+            "pending",
+        ):
+            saw_healthy_early = True
+            break
+        time.sleep(0.1)
+    check("运行中即可按依赖查到 healthy 回执，而 sluggish 仍在途",
+          saw_healthy_early, f"last_states={states if 'states' in dir() else None}")
+
+    drill = wait_terminal(client, did, timeout=30)
+    check("演练到达 completed", drill["status"] == "completed",
+          f"status={drill['status']} error={drill.get('error')}")
+    sm = service_map(drill)
+    caller = sm["caller"]
+    check("caller: 宽限 ~2s 后被 SIGKILL（码 -9）",
+          caller["exit_code"] == -9 and caller["sigkill_at"] is not None,
+          f"code={caller['exit_code']} sigkill={caller['sigkill_at']}")
+    check("caller: 退出原因=收尾被强停打断",
+          caller["exit_reason"] == "finalize_interrupted_by_force_stop",
+          f"reason={caller['exit_reason']}")
+
+    results = {r["target"]: r for r in caller.get("write_results", [])}
+    check("强停后 healthy 的成功回执仍可查",
+          results.get("healthy", {}).get("state") == "acknowledged"
+          and results["healthy"].get("ok") is True,
+          f"healthy={results.get('healthy')}")
+    check("未完成的 sluggish 被显式标 interrupted_by_force_stop",
+          results.get("sluggish", {}).get("state") == "interrupted_by_force_stop"
+          and results["sluggish"].get("ok") is False,
+          f"sluggish={results.get('sluggish')}")
+    check("全部成功回执未到齐 -> 不算正常收尾",
+          caller["exit_reason"] != "clean_exit_after_final_writes")
+
+    # drill.json 落盘证据：强停后磁盘快照仍含 healthy 回执
+    import json as _json
+    from pathlib import Path as _Path
+    runs_dir = _Path(os.environ.get("DRILL_RUNS_DIR", "runs"))
+    snap = _json.loads((runs_dir / did / "drill.json").read_text(encoding="utf-8"))
+    snap_caller = next(s for s in snap["services"] if s["name"] == "caller")
+    snap_states = {r["target"]: r["state"] for r in snap_caller["write_results"]}
+    check("drill.json 落盘保留 healthy 回执且 sluggish 标 interrupted",
+          snap_states == {"healthy": "acknowledged",
+                          "sluggish": "interrupted_by_force_stop"},
+          f"snap_states={snap_states}")
+    return did
+
+
 def check_no_leftover_processes() -> None:
     print("\n[收尾] 检查无遗留样例子进程")
     try:
@@ -327,6 +522,8 @@ def main() -> int:
         scenario_cycle(client)
         scenario_parallel(client)
         scenario_kill(client)
+        scenario_reject(client)
+        scenario_slow_force(client)
 
     check_no_leftover_processes()
 

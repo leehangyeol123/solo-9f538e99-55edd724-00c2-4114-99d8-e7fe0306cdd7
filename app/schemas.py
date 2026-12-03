@@ -65,6 +65,24 @@ class ServiceSpec(BaseModel):
         default=5.0,
         description="单次写入 HTTP 请求超时（秒）。",
     )
+    reject_writes: bool = Field(
+        default=False,
+        description=(
+            "为 true 时该服务作为被依赖方，对 /internal/last-write 一律返回 503 拒收，"
+            "用于演练“依赖拒收”：调用方重试到上限后该依赖标记失败，但不影响其他依赖。"
+        ),
+        examples=[False],
+    )
+    last_write_delay_seconds: float = Field(
+        ge=0,
+        le=60,
+        default=0.0,
+        description=(
+            "该服务作为被依赖方处理每笔 /internal/last-write 前的人为延时（秒），"
+            "用于演练“依赖慢响应”；调大到超过调用方宽限期可观察强停后已收到回执仍可查。"
+        ),
+        examples=[2.0],
+    )
 
 
 class EdgeSpec(BaseModel):
@@ -123,6 +141,8 @@ class ServiceReport(BaseModel):
     pid: int | None = None
     finalize: dict | None = None
     receipts: list[dict] = Field(default_factory=list)
+    # 按依赖的写入状态（与 receipts 同源，优先使用；旧版样例可能只带 receipts）
+    write_results: list[dict] = Field(default_factory=list)
     received_writes: list[dict] = Field(default_factory=list)
     sent_at: str | None = None
 
@@ -131,6 +151,28 @@ class ProgressEvent(BaseModel):
     event: str
     delay_seconds: float | None = None
     at: str | None = None
+
+
+class WriteResultEvent(BaseModel):
+    """样例服务在“单个依赖的写入结束（成功或重试耗尽）”时立即回传的增量回执。
+
+    与收尾结束时一次性回传的 ServiceReport 不同：即使进程随后被 SIGKILL，
+    已经拿到的回执也已通过本事件落到控制面，强停后仍可按依赖查询。
+    """
+
+    target: str = Field(description="被写入的依赖服务名。")
+    ok: bool = Field(description="是否拿到 200 + {\"ok\": true} 成功回执。")
+    attempts: int = Field(ge=1, description="实际发出的请求次数（含首次与各次重试）。")
+    requested_at: str | None = None
+    finished_at: str | None = None
+    status_code: int | None = None
+    latency_ms: float | None = None
+    response: object | None = None
+    error: str | None = None
+    state: Literal["acknowledged", "failed_attempts_exhausted"] = Field(
+        description="acknowledged=已收到成功回执；failed_attempts_exhausted=重试耗尽仍未成功。"
+    )
+    at: str | None = Field(default=None, description="样例侧产生该事件的时刻。")
 
 
 class DrillStatusLiteral(str):
@@ -147,10 +189,19 @@ SERVICE_STATUSES = (
     "exited",
     "spawn_failed",
 )
+# 单依赖写入状态：等待中 / 请求在途 / 已获成功回执 / 重试耗尽失败 / 强停打断未完成
+WRITE_STATES = (
+    "pending",
+    "in_flight",
+    "acknowledged",
+    "failed_attempts_exhausted",
+    "interrupted_by_force_stop",
+)
 ExitReason = Literal[
     "clean_exit_after_final_writes",
     "clean_exit_but_receipts_incomplete",
     "finalize_failed_write_not_acknowledged",
+    "finalize_interrupted_by_force_stop",
     "sigkill_after_grace__sigterm_ignored",
     "sigkill_after_grace__finalize_incomplete",
     "sigkill_after_grace__still_running",

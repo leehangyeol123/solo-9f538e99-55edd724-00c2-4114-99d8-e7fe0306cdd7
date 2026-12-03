@@ -8,7 +8,12 @@
    - asyncio.Semaphore(parallel_limit) 限制同时处于 SIGTERM→退出确认区间的进程数，
      信号量在进程回收、状态落盘之后才释放；
    - 从发出 SIGTERM 的单调时刻起算宽限期，超时仍存活则发 SIGKILL；
-4. 采集样例服务回调的写入回执 / 收到的写入 / 退出原因，落盘 runs/<drill_id>/。
+4. 采集样例服务的收尾数据：
+   - 单依赖写入结论通过 write-result 增量回调实时合并（其他依赖仍在途即可查）；
+   - 完整报告 HTTP 回调 + runs/<id>/reports/<service>.json 文件双通道兜底；
+   - 进程回收（含强停）时把仍 pending/in_flight 的依赖标
+     interrupted_by_force_stop，保证已得回执不丢、未完成依赖可区分；
+   全部状态落盘 runs/<drill_id>/drill.json。
 """
 
 from __future__ import annotations
@@ -78,16 +83,97 @@ class ServiceState:
     exit_reason: str | None = None
     finalize_started_at: str | None = None
     receipts: list[dict] = field(default_factory=list)
+    # 按依赖名的写入状态（pending/in_flight/acknowledged/failed/interrupted）。
+    # 增量回执每到一条就更新，因此其他依赖还在等待时已完成的回执即可查询；
+    # 进程被强停后，未完成依赖由 mark_unfinished_writes_interrupted() 标出。
+    write_results: dict[str, dict] = field(default_factory=dict)
     received_writes: list[dict] = field(default_factory=list)
     report_received: bool = False
     events: list[dict] = field(default_factory=list)
+    # 本服务收尾时应当写入的全部依赖名（由调用图决定，在 create() 时注入）。
+    # 即使样例进程一条回执都没来得及回调，也能据此把缺失依赖标为未完成。
+    spec_dep_names: list[str] = field(default_factory=list)
 
     def add_event(self, event: str, **detail: Any) -> None:
         self.events.append({"at": now_iso(), "event": event, **detail})
 
+    def expected_targets(self) -> list[str]:
+        """本服务收尾时应当写入的全部依赖名（由调用图决定，与进程内状态无关，
+        因此即使进程从未上报也能据此标出未完成依赖）。"""
+        return list(self.spec_dep_names)
+
+    def apply_write_result(self, payload: dict) -> None:
+        """合并一条增量写入回执（按 target 覆盖，终态优先于在途态）。"""
+        target = payload.get("target")
+        if not target:
+            return
+        terminal = payload.get("state") in (
+            "acknowledged",
+            "failed_attempts_exhausted",
+            "interrupted_by_force_stop",
+        )
+        existing = self.write_results.get(target)
+        if (
+            existing is not None
+            and existing.get("state") in (
+                "acknowledged",
+                "failed_attempts_exhausted",
+                "interrupted_by_force_stop",
+            )
+            and not terminal
+        ):
+            return  # 已有终态，忽略迟到的在途更新
+        record = dict(payload)
+        record.setdefault("ok", False)
+        record.setdefault("state", "acknowledged" if record.get("ok") else "in_flight")
+        record["updated_at"] = now_iso()
+        self.write_results[target] = record
+        # 同步维护旧字段 receipts，保持既有报告/仪表盘兼容
+        self.receipts = [
+            r for r in self.receipts if r.get("target") != target
+        ]
+        self.receipts.append(record)
+        self.add_event(
+            "write_result",
+            target=target,
+            ok=bool(record.get("ok")),
+            state=record.get("state"),
+            attempts=record.get("attempts"),
+        )
+
+    def mark_unfinished_writes_interrupted(self, reason: str) -> None:
+        """进程被强停/回收时，把仍处于 pending/in_flight 的依赖显式标为
+        interrupted_by_force_stop——“未完成的依赖要标出来”。"""
+        for target, record in self.write_results.items():
+            if record.get("state") in ("pending", "in_flight"):
+                record["state"] = "interrupted_by_force_stop"
+                record["ok"] = False
+                record["error"] = reason
+                record.setdefault("finished_at", now_iso())
+                record["updated_at"] = now_iso()
+                self.add_event(
+                    "write_marked_interrupted", target=target, reason=reason
+                )
+        # 同步刷新兼容字段
+        self.receipts = [
+            (
+                self.write_results[r["target"]]
+                if r.get("target") in self.write_results
+                else r
+            )
+            for r in self.receipts
+        ]
+
     def apply_report(self, payload: dict) -> None:
-        if payload.get("receipts") is not None:
-            self.receipts = list(payload["receipts"])
+        # 兼容旧报告：优先使用按依赖的 write_results，没有时退回 receipts 列表
+        results = payload.get("write_results")
+        if results:
+            for item in results:
+                self.apply_write_result(item)
+        elif payload.get("receipts") is not None:
+            for item in payload["receipts"]:
+                if item.get("target"):
+                    self.apply_write_result(item)
         if payload.get("received_writes") is not None:
             self.received_writes = list(payload["received_writes"])
         finalize = payload.get("finalize") or {}
@@ -115,6 +201,7 @@ class ServiceState:
             "exit_reason": self.exit_reason,
             "finalize_started_at": self.finalize_started_at,
             "write_receipts": self.receipts,
+            "write_results": list(self.write_results.values()),
             "received_writes": self.received_writes,
             "report_received": self.report_received,
             "events": self.events,
@@ -180,11 +267,30 @@ class DrillManager:
 
         services: dict[str, ServiceState] = {}
         for spec in config.services:
-            services[spec.name] = ServiceState(
+            st = ServiceState(
                 spec=spec,
                 port=free_tcp_port(),
                 log_path=run_dir / "logs" / f"{spec.name}.log",
             )
+            services[spec.name] = st
+
+        # 图构建成功后，把每个服务的预期写入目标注入状态，
+        # 供强停后标出“未完成依赖”使用
+        for name, st in services.items():
+            st.spec_dep_names = list(callees.get(name, []))
+            for target in st.spec_dep_names:
+                st.write_results[target] = {
+                    "target": target,
+                    "state": "pending",
+                    "ok": False,
+                    "attempts": 0,
+                    "requested_at": None,
+                    "finished_at": None,
+                    "status_code": None,
+                    "latency_ms": None,
+                    "response": None,
+                    "error": None,
+                }
 
         drill = Drill(
             id=drill_id,
@@ -249,6 +355,35 @@ class DrillManager:
         st.apply_report(payload)
         self.persist(drill)
         return True
+
+    def apply_write_result(self, drill: Drill, name: str, payload: dict) -> bool:
+        """合并样例增量回传的“单依赖写入结论”，并立即落盘。
+
+        其他依赖仍在等待/在途时，已完成的回执经此通道立即可查；
+        即使进程随后被 SIGKILL，这些结论也已保存在内存与 drill.json 中。
+        """
+        st = drill.services.get(name)
+        if st is None:
+            return False
+        st.apply_write_result(payload)
+        self.persist(drill)
+        return True
+
+    def get_write_results(self, drill: Drill, name: str) -> dict | None:
+        """按依赖查询某服务的写入结果（强停后仍可查，未完成依赖显式标出）。"""
+        st = drill.services.get(name)
+        if st is None:
+            return None
+        return {
+            "service": name,
+            "drill_id": drill.id,
+            "finalize_started_at": st.finalize_started_at,
+            "exit_at": st.exit_at,
+            "exit_code": st.exit_code,
+            "exit_reason": st.exit_reason,
+            "expected_targets": st.expected_targets(),
+            "write_results": list(st.write_results.values()),
+        }
 
     def apply_progress(self, drill: Drill, name: str, payload: dict) -> bool:
         st = drill.services.get(name)
@@ -319,6 +454,8 @@ class DrillManager:
                     "IGNORE_SIGTERM": "1" if st.spec.ignore_sigterm else "0",
                     "WRITE_ATTEMPTS": str(st.spec.write_attempts),
                     "WRITE_TIMEOUT_SECONDS": str(st.spec.write_timeout_seconds),
+                    "REJECT_WRITES": "1" if st.spec.reject_writes else "0",
+                    "LAST_WRITE_DELAY_SECONDS": str(st.spec.last_write_delay_seconds),
                     "PYTHONUNBUFFERED": "1",
                     "PYTHONPATH": str(BASE_DIR) + os.pathsep + env.get("PYTHONPATH", ""),
                 }
@@ -543,8 +680,35 @@ class DrillManager:
                 st.exit_code = return_code
                 st.exit_at = now_iso()
 
-                # 读取样例进程落盘的报告作为 HTTP 回调之外的兜底通道
+                # 读取样例进程落盘的报告作为 HTTP 回调之外的兜底通道。
+                # 增量回执可能在强停前只落了一部分，文件里会有最新快照。
                 self._merge_report_file(drill, st)
+
+                # 强停/回收时刻仍处于 pending/in_flight 的依赖显式标为未完成：
+                # 已拿到的回执保留可查，未完成的依赖必须能被区分出来。
+                expected = set(st.expected_targets())
+                missing = expected.difference(st.write_results)
+                for target in sorted(missing):
+                    st.write_results[target] = {
+                        "target": target,
+                        "state": "interrupted_by_force_stop",
+                        "ok": False,
+                        "attempts": 0,
+                        "requested_at": None,
+                        "finished_at": now_iso(),
+                        "status_code": None,
+                        "latency_ms": None,
+                        "response": None,
+                        "error": "process reaped before any write result was reported",
+                    }
+                    st.add_event("write_marked_interrupted", target=target,
+                                 reason="no_result_before_reap")
+                if grace_expired or drill.cancel_requested or return_code < 0:
+                    st.mark_unfinished_writes_interrupted(
+                        "process force-stopped (SIGKILL) before acknowledgement"
+                    )
+                # 兼容字段 write_receipts 与按依赖视图 write_results 保持一致
+                st.receipts = list(st.write_results.values())
 
                 st.exit_reason = self._classify_exit(
                     st,
@@ -585,17 +749,28 @@ class DrillManager:
         cancel_requested: bool,
         has_deps: bool,
     ) -> str:
+        # 强停路径优先：只要有依赖写入未完成（interrupted），就明确归类为
+        # “收尾被强停打断”，与单纯忽略 SIGTERM / 未开始收尾区分开。
+        interrupted = any(
+            r.get("state") == "interrupted_by_force_stop"
+            for r in st.write_results.values()
+        )
         if grace_expired:
             if st.spec.ignore_sigterm:
                 return "sigkill_after_grace__sigterm_ignored"
+            if interrupted:
+                return "finalize_interrupted_by_force_stop"
             if st.finalize_started_at:
                 return "sigkill_after_grace__finalize_incomplete"
             return "sigkill_after_grace__still_running"
         if cancel_requested and return_code == -signal.SIGKILL:
             return "cancelled_by_user_sigkill"
         if return_code == 0:
-            receipts_ok = bool(st.receipts) and all(r.get("ok") for r in st.receipts)
-            if receipts_ok or (not has_deps and not st.receipts):
+            receipts_ok = bool(st.write_results) and all(
+                r.get("state") == "acknowledged" and r.get("ok")
+                for r in st.write_results.values()
+            )
+            if receipts_ok or (not has_deps and not st.write_results):
                 return "clean_exit_after_final_writes"
             return "clean_exit_but_receipts_incomplete"
         if return_code == 2:
@@ -605,15 +780,21 @@ class DrillManager:
         return f"exited_nonzero_code_{return_code}"
 
     def _merge_report_file(self, drill: Drill, st: ServiceState) -> None:
-        # HTTP 回调已采集过报告时无需再用文件兜底（避免重复事件）
-        if st.report_received:
-            return
+        """合并样例落盘的报告快照（HTTP 增量回调之外的兜底通道）。
+
+        不再因为“已收到过 HTTP 报告”就跳过：强停场景下文件可能比最后一次
+        回调更新（例如 _mark_interrupted 的落盘）。apply_write_result 的
+        终态优先规则保证合并不会用旧数据覆盖新结论。
+        """
         report_path = drill.dir / "reports" / f"{st.spec.name}.json"
         if not report_path.exists():
             return
         try:
             payload = json.loads(report_path.read_text(encoding="utf-8"))
+            before = len(st.write_results)
             st.apply_report(payload)
+            st.add_event("report_file_merged",
+                         targets=len(st.write_results), had_http=before > 0)
         except Exception:
             pass
 
