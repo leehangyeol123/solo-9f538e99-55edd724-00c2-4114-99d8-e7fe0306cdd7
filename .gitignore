@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# 演练运行产物（子进程日志、drill.json、回执报告）
+runs/
+runs-venv/
+*.log
+
+# 本地环境
+.env
+*.local
+
+# OS
+.DS_Store

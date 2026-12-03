@@ -1,0 +1,5 @@
+[sample:store pid=274 2026-12-02T20:23:53.114690+00:00] 启动样例服务 port=58839 deps=[] ignore_sigterm=False drill=541905db976c
+[sample:store pid=274 2026-12-02T20:23:54.867327+00:00] 收到最后一笔写入 from=down seq=1
+[sample:store pid=274 2026-12-02T20:23:55.116491+00:00] 收到关停信号，开始收尾：delay=0.0s, 依赖=[]
+[sample:store pid=274 2026-12-02T20:23:55.224597+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:store pid=274 2026-12-02T20:23:55.394000+00:00] 样例服务退出 finalize_ok=True

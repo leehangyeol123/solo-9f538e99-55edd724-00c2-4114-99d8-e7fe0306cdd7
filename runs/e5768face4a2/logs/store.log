@@ -1,0 +1,5 @@
+[sample:store pid=298 2026-12-02T20:24:32.275916+00:00] 启动样例服务 port=47947 deps=[] ignore_sigterm=False drill=e5768face4a2
+[sample:store pid=298 2026-12-02T20:24:34.126636+00:00] 收到最后一笔写入 from=down seq=1
+[sample:store pid=298 2026-12-02T20:24:34.436463+00:00] 收到 SIGTERM，开始收尾：delay=0.0s, 依赖=[]
+[sample:store pid=298 2026-12-02T20:24:34.549134+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:store pid=298 2026-12-02T20:24:34.718288+00:00] 样例服务退出 finalize_ok=True

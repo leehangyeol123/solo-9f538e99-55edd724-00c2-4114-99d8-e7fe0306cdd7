@@ -1,0 +1,3 @@
+[sample:slow pid=295 2026-12-02T20:24:32.194160+00:00] 启动样例服务 port=55269 deps=['down'] ignore_sigterm=False drill=e5768face4a2
+[sample:slow pid=295 2026-12-02T20:24:32.466275+00:00] 收到 SIGTERM，开始收尾：delay=6.0s, 依赖=['down']
+[sample:slow pid=295 2026-12-02T20:24:32.523676+00:00] 收尾延时 6.0s（模拟刷盘/在途请求排空）

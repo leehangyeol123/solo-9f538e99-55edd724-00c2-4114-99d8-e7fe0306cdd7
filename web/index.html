@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>服务关停演练台</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #273449; --line: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --ok: #34d399;
+    --warn: #fbbf24; --bad: #f87171; --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: var(--bg); color: var(--text); font-size: 14px; }
+  header { padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line);
+           display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header a { color: var(--accent); text-decoration: none; font-size: 13px; }
+  header .spacer { flex: 1; }
+  .layout { display: grid; grid-template-columns: 420px 1fr; gap: 16px; padding: 16px 22px; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; color: var(--accent); letter-spacing: .5px; }
+  textarea { width: 100%; height: 300px; background: #0b1220; color: #dbeafe; border: 1px solid var(--line);
+             border-radius: 8px; padding: 10px; font: 12px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+           padding: 8px 14px; cursor: pointer; font-size: 13px; transition: .15s; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: #0369a1; border-color: #0ea5e9; color: #fff; }
+  button.primary:hover { background: #0284c7; }
+  button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .err { color: var(--bad); background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.4);
+         border-radius: 8px; padding: 8px 10px; margin-top: 10px; white-space: pre-wrap; font-size: 12px; }
+  .hint { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 8px; }
+  .drill-item { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px;
+                 cursor: pointer; background: var(--panel2); }
+  .drill-item.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .drill-item .t { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .drill-item .n { font-weight: 600; }
+  .drill-item .m { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .b-created { background: #334155; color: #cbd5e1; }
+  .b-starting, .b-running, .b-queued, .b-signaling { background: rgba(56,189,248,.18); color: var(--accent); }
+  .b-completed, .b-exited { background: rgba(52,211,153,.18); color: var(--ok); }
+  .b-failed, .b-spawn_failed { background: rgba(248,113,113,.18); color: var(--bad); }
+  .b-cancelled { background: rgba(251,191,36,.18); color: var(--warn); }
+  .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .meta-grid .cell { background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
+  .meta-grid .k { color: var(--muted); font-size: 11px; }
+  .meta-grid .v { font-family: ui-monospace, Consolas, monospace; font-size: 12px; margin-top: 2px; word-break: break-all; }
+  .edges { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+  .edge { background: #0b1220; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px;
+          font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .edge .arrow { color: var(--purple); margin: 0 5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  td.mono, .mono { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+  .reason-ok { color: var(--ok); }
+  .reason-kill { color: var(--bad); }
+  .receipt { background: #0b1220; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; margin: 3px 0; }
+  .receipt.ok { border-color: rgba(52,211,153,.45); }
+  .receipt.bad { border-color: rgba(248,113,113,.5); }
+  .receipt .rt { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; }
+  .pill.ok { background: rgba(52,211,153,.2); color: var(--ok); }
+  .pill.bad { background: rgba(248,113,113,.2); color: var(--bad); }
+  details { margin-top: 4px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 11.5px; }
+  .events { max-height: 180px; overflow:auto; background:#0b1220; border-radius:6px; padding:6px 10px;
+            font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #cbd5e1; margin-top:4px; }
+  .events div { padding: 1px 0; white-space: pre-wrap; }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--panel2); border:1px solid var(--accent);
+           border-radius: 8px; padding: 10px 16px; display: none; max-width: 380px; z-index: 10; }
+  .toast.bad { border-color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛠️ 服务关停演练台</h1>
+  <a href="/docs" target="_blank">📖 Swagger /docs</a>
+  <a href="/openapi.json" target="_blank">openapi.json</a>
+  <span class="spacer"></span>
+  <span class="muted" id="clock"></span>
+</header>
+
+<div class="layout">
+  <div>
+    <div class="card">
+      <h2>① 填写演练配置（等价于在 /docs 的 POST /api/drills 中填写）</h2>
+      <textarea id="config"></textarea>
+      <div class="row">
+        <button onclick="loadExample('parallel_clean')">载入：并行正常收尾</button>
+        <button onclick="loadExample('grace_timeout_and_ignore_kill')">载入：超时强停+忽略SIGTERM</button>
+        <button onclick="loadExample('cycle_rejected_invalid')">载入：成环（应被拒绝）</button>
+      </div>
+      <div class="row">
+        <button class="primary" onclick="createDrill(true)">创建并启动演练</button>
+        <button onclick="createDrill(false)">仅创建（校验图）</button>
+      </div>
+      <div id="formErr"></div>
+      <div class="hint">
+        方向约定：<code>caller → callee</code> 表示 caller 调用 callee。
+        caller 收到 SIGTERM 后向 callee 写最后一笔数据并等回执；callee 等所有 caller 实际退出后才停。
+        宽限从 SIGTERM 发出起算，到期仍存活即 SIGKILL；关停名额在进程确认退出后释放。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>② 演练记录</h2>
+      <div class="row" style="margin-top:0">
+        <button onclick="loadList()">刷新列表</button>
+      </div>
+      <div id="drillList" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card" id="detailCard">
+      <h2>③ 演练结果</h2>
+      <div id="detail"><div class="empty">选择或创建一轮演练后，这里按服务列出<br>发信号时刻 · 写入回执 · 退出原因</div></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let selectedId = null;
+let pollTimer = null;
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function fmtTime(iso) {
+  if (!iso) return '<span class="muted">—</span>';
+  const d = new Date(iso);
+  return d.toLocaleTimeString("zh-CN", {hour12:false}) + "." + String(d.getMilliseconds()).padStart(3,"0");
+}
+function fmtFull(iso) { return iso ? new Date(iso).toLocaleString("zh-CN", {hour12:false}) : "—"; }
+function badge(status) { return `<span class="badge b-${esc(status)}">${esc(status)}</span>`; }
+function toast(msg, bad) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast " + (bad ? "bad" : ""); t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 4000);
+}
+
+async function loadExample(name) {
+  const r = await fetch("/api/examples"); const j = await r.json();
+  $("config").value = JSON.stringify(j[name], null, 2);
+  $("formErr").innerHTML = "";
+}
+
+async function createDrill(andStart) {
+  $("formErr").innerHTML = "";
+  let cfg;
+  try { cfg = JSON.parse($("config").value); }
+  catch (e) { $("formErr").innerHTML = `<div class="err">JSON 解析失败：${esc(e.message)}</div>`; return; }
+  const r = await fetch("/api/drills", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(cfg)});
+  const j = await r.json();
+  if (!r.ok) {
+    const d = j.detail || j;
+    const msg = typeof d === "object" ? (d.message || JSON.stringify(d)) : String(d);
+    $("formErr").innerHTML = `<div class="err">创建被拒绝（HTTP ${r.status}）：\n${esc(msg)}</div>`;
+    toast("演练被拒绝：依赖成环或配置非法", true);
+    return;
+  }
+  selectedId = j.id;
+  toast(`已创建演练 ${j.id}`);
+  await loadList(); renderDetail(j);
+  if (andStart) {
+    const sr = await fetch(`/api/drills/${j.id}/start`, {method:"POST"});
+    if (!sr.ok) { const sj = await sr.json(); $("formErr").innerHTML += `<div class="err">启动失败：${esc(JSON.stringify(sj.detail))}</div>`; }
+    schedulePoll();
+  }
+}
+
+async function loadList() {
+  const r = await fetch("/api/drills"); const j = await r.json();
+  $("drillList").innerHTML = j.drills.map(d => `
+    <div class="drill-item ${d.id===selectedId?'active':''}" onclick="selectDrill('${d.id}')">
+      <div class="t"><span class="n">${esc(d.name)} <span class="muted mono">${esc(d.id)}</span></span>${badge(d.status)}</div>
+      <div class="m">并行上限 ${d.parallel_limit} · 服务 ${d.services.length} · 创建 ${fmtFull(d.created_at)}</div>
+    </div>`).join("") || '<div class="empty">暂无演练</div>';
+}
+
+async function selectDrill(id) {
+  selectedId = id; loadList(); schedulePoll();
+  const r = await fetch(`/api/drills/${id}`); renderDetail(await r.json());
+}
+
+function receiptHtml(rc) {
+  const cls = rc.ok ? "ok" : "bad";
+  const pill = rc.ok ? '<span class="pill ok">回执成功</span>' : '<span class="pill bad">无成功回执</span>';
+  return `<div class="receipt ${cls}">
+    <div class="rt"><b>→ ${esc(rc.target)}</b> ${pill}
+      <span class="muted">HTTP ${esc(rc.status_code ?? "—")}</span>
+      <span class="muted">${rc.latency_ms != null ? rc.latency_ms + " ms" : ""}</span>
+      <span class="muted">尝试 ${esc(rc.attempts)}</span>
+    </div>
+    ${rc.error ? `<div class="muted" style="color:var(--bad);margin-top:2px">${esc(rc.error)}</div>` : ""}
+    ${rc.response ? `<details><summary>回执内容</summary><div class="events">${esc(JSON.stringify(rc.response, null, 2))}</div></details>` : ""}
+  </div>`;
+}
+
+function reasonClass(r) { return (r || "").startsWith("sigkill") || (r||"").startsWith("finalize_failed") || (r||"").startsWith("terminated") ? "reason-kill" : "reason-ok"; }
+
+function renderDetail(d) {
+  const active = ["created","starting","running"].includes(d.status);
+  if (!active) { stopPoll(); } else { schedulePoll(); }
+  const edges = (d.edges||[]).map(e => `<span class="edge">${esc(e.caller)}<span class="arrow">→</span>${esc(e.callee)}</span>`).join("");
+  const rows = d.services.map(s => `
+    <tr>
+      <td><b>${esc(s.name)}</b><br><span class="muted mono">pid=${esc(s.pid??"—")} :${esc(s.port)}</span><br>${badge(s.status)}</td>
+      <td class="mono">${fmtTime(s.sigterm_at)}${s.grace_deadline_at ? `<br><span class="muted">宽限截止 ${fmtTime(s.grace_deadline_at)}</span>` : ""}</td>
+      <td class="mono">${s.sigkill_at ? `<span style="color:var(--bad)">${fmtTime(s.sigkill_at)}</span>` : '<span class="muted">未发</span>'}</td>
+      <td class="mono">${fmtTime(s.exit_at)}<br>code=${esc(s.exit_code??"—")}<br>
+        <span class="${reasonClass(s.exit_reason)}">${esc(s.exit_reason ?? "—")}</span></td>
+      <td>${(s.write_receipts||[]).length ? s.write_receipts.map(receiptHtml).join("") : '<span class="muted">无（未执行写入）</span>'}
+          <details><summary>收到的写入 (${(s.received_writes||[]).length})</summary>
+            <div class="events">${esc(JSON.stringify(s.received_writes||[], null, 2))}</div></details>
+          <details><summary>进程事件流 (${s.events.length})</summary>
+            <div class="events">${s.events.map(e => `${fmtTime(e.at)} ${e.event} ${esc(JSON.stringify({...e, at:undefined, event:undefined}))}`).join("\n")}</div></details>
+          <details><summary>子进程日志</summary><div id="log-${esc(s.name)}"><button onclick="loadLogs('${d.id}','${esc(s.name)}')">加载日志</button></div></details>
+      </td>
+    </tr>`).join("");
+  $("detail").innerHTML = `
+    <div class="meta-grid">
+      <div class="cell"><div class="k">演练</div><div class="v">${esc(d.name)} <span class="muted">${esc(d.id)}</span></div></div>
+      <div class="cell"><div class="k">状态</div><div class="v">${badge(d.status)} ${d.error ? `<span style="color:var(--bad)">${esc(d.error)}</span>` : ""}</div></div>
+      <div class="cell"><div class="k">并行关停上限</div><div class="v">${esc(d.parallel_limit)}</div></div>
+      <div class="cell"><div class="k">创建 / 完成</div><div class="v">${fmtFull(d.created_at)}<br>${fmtFull(d.finished_at)}</div></div>
+    </div>
+    <div class="muted">调用关系（caller → callee）</div>
+    <div class="edges">${edges || '<span class="muted">无（全部为独立服务）</span>'}</div>
+    <div class="row" style="margin:10px 0">
+      <button class="danger" onclick="cancelDrill('${d.id}')" ${d.status==='completed'||d.status==='failed'||d.status==='cancelled'?'disabled':''}>取消演练（SIGKILL 全部）</button>
+      <button onclick="selectDrill('${d.id}')">刷新</button>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>服务</th><th>SIGTERM 时刻</th><th>SIGKILL 时刻</th><th>退出时刻/码/原因</th><th>写入回执与明细</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    </div>
+    <details style="margin-top:10px"><summary>演练级事件时间线 (${d.events.length})</summary>
+      <div class="events" style="max-height:260px">${d.events.map(e => `${fmtTime(e.at)}  ${e.event}  ${esc(JSON.stringify({...e, at:undefined, event:undefined}))}`).join("\n")}</div></details>
+  `;
+}
+
+async function loadLogs(did, name) {
+  const r = await fetch(`/api/drills/${did}/services/${encodeURIComponent(name)}/logs?tail=300`);
+  const j = await r.json();
+  $("log-"+name).innerHTML = `<div class="events">${esc(j.lines.join("\n"))}</div>`;
+}
+
+async function cancelDrill(id) {
+  if (!confirm("确定取消该演练？所有仍在运行的样例进程将立即收到 SIGKILL。")) return;
+  await fetch(`/api/drills/${id}/cancel`, {method:"POST"});
+  toast("已请求取消"); schedulePoll();
+}
+
+async function pollOnce() {
+  if (!selectedId) return;
+  try { const r = await fetch(`/api/drills/${selectedId}`); renderDetail(await r.json()); loadList(); } catch(e) {}
+}
+function schedulePoll() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(pollOnce, 1000);
+}
+function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+setInterval(() => { $("clock").textContent = new Date().toLocaleString("zh-CN", {hour12:false}); }, 1000);
+$("clock").textContent = new Date().toLocaleString("zh-CN", {hour12:false});
+
+loadExample("parallel_clean").then(loadList);
+schedulePoll();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "service": "web",
+  "pid": 261,
+  "finalize": {
+    "started_at": "2026-12-02T20:23:48.646626+00:00",
+    "finished_at": "2026-12-02T20:23:49.986650+00:00",
+    "ok": true,
+    "error": null
+  },
+  "receipts": [
+    {
+      "target": "api",
+      "url": "http://127.0.0.1:51629",
+      "ok": true,
+      "attempts": 1,
+      "requested_at": "2026-12-02T20:23:49.928921+00:00",
+      "finished_at": "2026-12-02T20:23:49.986639+00:00",
+      "status_code": 200,
+      "latency_ms": 57.61,
+      "response": {
+        "ok": true,
+        "service": "api",
+        "receipt_seq": 2,
+        "received_at": "2026-12-02T20:23:49.985346+00:00"
+      },
+      "error": null
+    }
+  ],
+  "received_writes": [],
+  "sent_at": "2026-12-02T20:23:49.986657+00:00"
+}

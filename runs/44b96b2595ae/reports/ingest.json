@@ -1,0 +1,31 @@
+{
+  "service": "ingest",
+  "pid": 263,
+  "finalize": {
+    "started_at": "2026-12-02T20:23:49.816058+00:00",
+    "finished_at": "2026-12-02T20:23:50.362868+00:00",
+    "ok": true,
+    "error": null
+  },
+  "receipts": [
+    {
+      "target": "api",
+      "url": "http://127.0.0.1:51629",
+      "ok": true,
+      "attempts": 1,
+      "requested_at": "2026-12-02T20:23:50.300430+00:00",
+      "finished_at": "2026-12-02T20:23:50.362856+00:00",
+      "status_code": 200,
+      "latency_ms": 62.31,
+      "response": {
+        "ok": true,
+        "service": "api",
+        "receipt_seq": 3,
+        "received_at": "2026-12-02T20:23:50.361590+00:00"
+      },
+      "error": null
+    }
+  ],
+  "received_writes": [],
+  "sent_at": "2026-12-02T20:23:50.362874+00:00"
+}

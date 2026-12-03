@@ -1,0 +1,20 @@
+services:
+  orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: shutdown-drill:latest
+    container_name: shutdown-drill-orchestrator
+    ports:
+      - "8000:8000"
+    environment:
+      # 控制面与它拉起的样例子进程在同一容器网络命名空间内，回调走 loopback
+      DRILL_RUNS_DIR: /app/runs
+      ORCHESTRATOR_BASE_URL: http://127.0.0.1:8000
+    volumes:
+      # 持久化每轮演练的 drill.json、子进程日志与回执报告，便于交付核对
+      - drill-runs:/app/runs
+    restart: unless-stopped
+
+volumes:
+  drill-runs:

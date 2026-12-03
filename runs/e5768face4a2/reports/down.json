@@ -1,0 +1,31 @@
+{
+  "service": "down",
+  "pid": 297,
+  "finalize": {
+    "started_at": "2026-12-02T20:24:33.681852+00:00",
+    "finished_at": "2026-12-02T20:24:34.128601+00:00",
+    "ok": true,
+    "error": null
+  },
+  "receipts": [
+    {
+      "target": "store",
+      "url": "http://127.0.0.1:47947",
+      "ok": true,
+      "attempts": 1,
+      "requested_at": "2026-12-02T20:24:34.069211+00:00",
+      "finished_at": "2026-12-02T20:24:34.128585+00:00",
+      "status_code": 200,
+      "latency_ms": 59.22,
+      "response": {
+        "ok": true,
+        "service": "store",
+        "receipt_seq": 1,
+        "received_at": "2026-12-02T20:24:34.126598+00:00"
+      },
+      "error": null
+    }
+  ],
+  "received_writes": [],
+  "sent_at": "2026-12-02T20:24:34.128609+00:00"
+}

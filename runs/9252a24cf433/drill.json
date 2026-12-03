@@ -1,0 +1,85 @@
+{
+  "id": "9252a24cf433",
+  "name": "ok",
+  "status": "cancelled",
+  "error": null,
+  "created_at": "2026-12-02T20:28:25.415155+00:00",
+  "started_at": "2026-12-02T20:28:25.423339+00:00",
+  "finished_at": "2026-12-02T20:28:25.476669+00:00",
+  "cancel_requested": true,
+  "parallel_limit": 1,
+  "startup_timeout_seconds": 15.0,
+  "edges": [],
+  "callers": {
+    "a": []
+  },
+  "callees": {
+    "a": []
+  },
+  "orchestrator_base_url": "http://127.0.0.1:8000",
+  "run_dir": "/workspace/runs/9252a24cf433",
+  "services": [
+    {
+      "name": "a",
+      "status": "starting",
+      "pid": 414,
+      "port": 58993,
+      "config": {
+        "name": "a",
+        "grace_seconds": 3.0,
+        "finalize_delay_seconds": 0.0,
+        "ignore_sigterm": false,
+        "write_attempts": 3,
+        "write_timeout_seconds": 5.0
+      },
+      "error": null,
+      "started_at": "2026-12-02T20:28:25.423850+00:00",
+      "ready_at": null,
+      "sigterm_at": null,
+      "grace_deadline_at": null,
+      "sigkill_at": null,
+      "exit_at": null,
+      "exit_code": null,
+      "exit_reason": null,
+      "finalize_started_at": null,
+      "write_receipts": [],
+      "received_writes": [],
+      "report_received": false,
+      "events": [
+        {
+          "at": "2026-12-02T20:28:25.423864+00:00",
+          "event": "spawning",
+          "port": 58993,
+          "script": "/workspace/app/sample_service.py"
+        },
+        {
+          "at": "2026-12-02T20:28:25.424932+00:00",
+          "event": "process_spawned",
+          "pid": 414
+        },
+        {
+          "at": "2026-12-02T20:28:25.473917+00:00",
+          "event": "cancel_sigkill"
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-12-02T20:28:25.415178+00:00",
+      "event": "drill_created",
+      "service_count": 1,
+      "edge_count": 0,
+      "parallel_limit": 1
+    },
+    {
+      "at": "2026-12-02T20:28:25.423353+00:00",
+      "event": "pipeline_started",
+      "orchestrator_base_url": "http://127.0.0.1:8000"
+    },
+    {
+      "at": "2026-12-02T20:28:25.473866+00:00",
+      "event": "cancel_requested"
+    }
+  ]
+}

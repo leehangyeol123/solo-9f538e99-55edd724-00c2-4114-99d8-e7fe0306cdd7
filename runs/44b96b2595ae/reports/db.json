@@ -1,0 +1,26 @@
+{
+  "service": "db",
+  "pid": 265,
+  "finalize": {
+    "started_at": "2026-12-02T20:23:51.667579+00:00",
+    "finished_at": "2026-12-02T20:23:51.732832+00:00",
+    "ok": true,
+    "error": null
+  },
+  "receipts": [],
+  "received_writes": [
+    {
+      "seq": 1,
+      "received_at": "2026-12-02T20:23:51.355222+00:00",
+      "from": "api",
+      "to": "db",
+      "drill_id": "44b96b2595ae",
+      "payload": {
+        "message": "last write from api",
+        "nonce": "f7e27e5cea233cfb",
+        "seq": 1
+      }
+    }
+  ],
+  "sent_at": "2026-12-02T20:23:51.732851+00:00"
+}

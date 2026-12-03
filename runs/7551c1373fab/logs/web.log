@@ -1,0 +1,6 @@
+[sample:web pid=284 2026-12-02T20:24:27.473705+00:00] 启动样例服务 port=45693 deps=['api'] ignore_sigterm=False drill=7551c1373fab
+[sample:web pid=284 2026-12-02T20:24:27.766329+00:00] 收到 SIGTERM，开始收尾：delay=1.2s, 依赖=['api']
+[sample:web pid=284 2026-12-02T20:24:27.828550+00:00] 收尾延时 1.2s（模拟刷盘/在途请求排空）
+[sample:web pid=284 2026-12-02T20:24:29.085774+00:00] 写入依赖 api 成功（attempt=1, status=200, 56.41ms, 回执={'ok': True, 'service': 'api', 'receipt_seq': 2, 'received_at': '2026-12-02T20:24:29.084424+00:00'}）
+[sample:web pid=284 2026-12-02T20:24:29.116583+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:web pid=284 2026-12-02T20:24:29.285805+00:00] 样例服务退出 finalize_ok=True

@@ -1,0 +1,9 @@
+[sample:alpha pid=242 2026-12-02T20:23:20.373134+00:00] 启动样例服务 port=34841 deps=['beta'] ignore_sigterm=False drill=9c543a04a710
+[sample:alpha pid=242 2026-12-02T20:23:20.556182+00:00] 收到关停信号，开始收尾：delay=0.2s, 依赖=['beta']
+[sample:alpha pid=242 2026-12-02T20:23:20.633211+00:00] 收尾延时 0.2s（模拟刷盘/在途请求排空）
+[sample:alpha pid=242 2026-12-02T20:23:20.891488+00:00] 写入依赖 beta 成功（attempt=1, status=200, 57.29ms, 回执={'ok': True, 'service': 'beta', 'receipt_seq': 1, 'received_at': '2026-12-02T20:23:20.889877+00:00'}）
+[sample:alpha pid=242 2026-12-02T20:23:20.916044+00:00] 回传报告异常 attempt=1: ConnectError('All connection attempts failed')
+[sample:alpha pid=242 2026-12-02T20:23:21.093144+00:00] 回传报告异常 attempt=2: ConnectError('All connection attempts failed')
+[sample:alpha pid=242 2026-12-02T20:23:21.448398+00:00] 回传报告异常 attempt=3: ConnectError('All connection attempts failed')
+[sample:alpha pid=242 2026-12-02T20:23:21.448998+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:alpha pid=242 2026-12-02T20:23:21.649131+00:00] 样例服务退出 finalize_ok=True

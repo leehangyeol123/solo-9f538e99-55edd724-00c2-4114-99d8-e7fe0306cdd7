@@ -1,0 +1,26 @@
+{
+  "service": "store",
+  "pid": 298,
+  "finalize": {
+    "started_at": "2026-12-02T20:24:34.436438+00:00",
+    "finished_at": "2026-12-02T20:24:34.520238+00:00",
+    "ok": true,
+    "error": null
+  },
+  "receipts": [],
+  "received_writes": [
+    {
+      "seq": 1,
+      "received_at": "2026-12-02T20:24:34.126598+00:00",
+      "from": "down",
+      "to": "store",
+      "drill_id": "e5768face4a2",
+      "payload": {
+        "message": "last write from down",
+        "nonce": "f6d79aa9905da8f7",
+        "seq": 1
+      }
+    }
+  ],
+  "sent_at": "2026-12-02T20:24:34.520257+00:00"
+}

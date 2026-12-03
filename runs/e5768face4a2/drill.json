@@ -1,0 +1,426 @@
+{
+  "id": "e5768face4a2",
+  "name": "grace-kill",
+  "status": "completed",
+  "error": null,
+  "created_at": "2026-12-02T20:24:31.403777+00:00",
+  "started_at": "2026-12-02T20:24:31.408410+00:00",
+  "finished_at": "2026-12-02T20:24:34.822887+00:00",
+  "cancel_requested": false,
+  "parallel_limit": 3,
+  "startup_timeout_seconds": 20.0,
+  "edges": [
+    {
+      "caller": "slow",
+      "callee": "down"
+    },
+    {
+      "caller": "down",
+      "callee": "store"
+    }
+  ],
+  "callers": {
+    "slow": [],
+    "stubborn": [],
+    "down": [
+      "slow"
+    ],
+    "store": [
+      "down"
+    ]
+  },
+  "callees": {
+    "slow": [
+      "down"
+    ],
+    "stubborn": [],
+    "down": [
+      "store"
+    ],
+    "store": []
+  },
+  "orchestrator_base_url": "http://127.0.0.1:8000",
+  "run_dir": "/workspace/runs/e5768face4a2",
+  "services": [
+    {
+      "name": "slow",
+      "status": "exited",
+      "pid": 295,
+      "port": 55269,
+      "config": {
+        "name": "slow",
+        "grace_seconds": 1.2,
+        "finalize_delay_seconds": 6.0,
+        "ignore_sigterm": false,
+        "write_attempts": 3,
+        "write_timeout_seconds": 5.0
+      },
+      "error": null,
+      "started_at": "2026-12-02T20:24:31.409603+00:00",
+      "ready_at": "2026-12-02T20:24:32.453983+00:00",
+      "sigterm_at": "2026-12-02T20:24:32.465981+00:00",
+      "grace_deadline_at": "2026-12-02T20:24:33.665985+00:00",
+      "sigkill_at": "2026-12-02T20:24:33.667435+00:00",
+      "exit_at": "2026-12-02T20:24:33.679745+00:00",
+      "exit_code": -9,
+      "exit_reason": "sigkill_after_grace__finalize_incomplete",
+      "finalize_started_at": "2026-12-02T20:24:32.508114+00:00",
+      "write_receipts": [],
+      "received_writes": [],
+      "report_received": false,
+      "events": [
+        {
+          "at": "2026-12-02T20:24:31.409627+00:00",
+          "event": "spawning",
+          "port": 55269,
+          "script": "/workspace/app/sample_service.py"
+        },
+        {
+          "at": "2026-12-02T20:24:31.423955+00:00",
+          "event": "process_spawned",
+          "pid": 295
+        },
+        {
+          "at": "2026-12-02T20:24:32.454029+00:00",
+          "event": "health_ok"
+        },
+        {
+          "at": "2026-12-02T20:24:32.465873+00:00",
+          "event": "scheduled",
+          "waiting_on_callers": []
+        },
+        {
+          "at": "2026-12-02T20:24:32.465975+00:00",
+          "event": "slot_acquired",
+          "parallel_limit": 3
+        },
+        {
+          "at": "2026-12-02T20:24:32.466016+00:00",
+          "event": "sigterm_sent",
+          "pid": 295,
+          "grace_seconds": 1.2,
+          "grace_deadline_at": "2026-12-02T20:24:33.665985+00:00"
+        },
+        {
+          "at": "2026-12-02T20:24:32.521176+00:00",
+          "event": "finalize_started",
+          "delay_seconds": 6.0
+        },
+        {
+          "at": "2026-12-02T20:24:33.667506+00:00",
+          "event": "sigkill_sent",
+          "reason": "grace_expired",
+          "grace_seconds": 1.2,
+          "sigkill_at": "2026-12-02T20:24:33.667435+00:00"
+        },
+        {
+          "at": "2026-12-02T20:24:33.679912+00:00",
+          "event": "process_exited",
+          "exit_code": -9,
+          "exit_reason": "sigkill_after_grace__finalize_incomplete",
+          "grace_expired": true
+        }
+      ]
+    },
+    {
+      "name": "stubborn",
+      "status": "exited",
+      "pid": 296,
+      "port": 44057,
+      "config": {
+        "name": "stubborn",
+        "grace_seconds": 1.0,
+        "finalize_delay_seconds": 0.0,
+        "ignore_sigterm": true,
+        "write_attempts": 3,
+        "write_timeout_seconds": 5.0
+      },
+      "error": null,
+      "started_at": "2026-12-02T20:24:31.425761+00:00",
+      "ready_at": "2026-12-02T20:24:32.415545+00:00",
+      "sigterm_at": "2026-12-02T20:24:32.466734+00:00",
+      "grace_deadline_at": "2026-12-02T20:24:33.466739+00:00",
+      "sigkill_at": "2026-12-02T20:24:33.467127+00:00",
+      "exit_at": "2026-12-02T20:24:33.478839+00:00",
+      "exit_code": -9,
+      "exit_reason": "sigkill_after_grace__sigterm_ignored",
+      "finalize_started_at": null,
+      "write_receipts": [],
+      "received_writes": [],
+      "report_received": false,
+      "events": [
+        {
+          "at": "2026-12-02T20:24:31.425794+00:00",
+          "event": "spawning",
+          "port": 44057,
+          "script": "/workspace/app/sample_service.py"
+        },
+        {
+          "at": "2026-12-02T20:24:31.436108+00:00",
+          "event": "process_spawned",
+          "pid": 296
+        },
+        {
+          "at": "2026-12-02T20:24:32.415572+00:00",
+          "event": "health_ok"
+        },
+        {
+          "at": "2026-12-02T20:24:32.465902+00:00",
+          "event": "scheduled",
+          "waiting_on_callers": []
+        },
+        {
+          "at": "2026-12-02T20:24:32.466721+00:00",
+          "event": "slot_acquired",
+          "parallel_limit": 3
+        },
+        {
+          "at": "2026-12-02T20:24:32.466761+00:00",
+          "event": "sigterm_sent",
+          "pid": 296,
+          "grace_seconds": 1.0,
+          "grace_deadline_at": "2026-12-02T20:24:33.466739+00:00"
+        },
+        {
+          "at": "2026-12-02T20:24:33.467195+00:00",
+          "event": "sigkill_sent",
+          "reason": "grace_expired",
+          "grace_seconds": 1.0,
+          "sigkill_at": "2026-12-02T20:24:33.467127+00:00"
+        },
+        {
+          "at": "2026-12-02T20:24:33.479045+00:00",
+          "event": "process_exited",
+          "exit_code": -9,
+          "exit_reason": "sigkill_after_grace__sigterm_ignored",
+          "grace_expired": true
+        }
+      ]
+    },
+    {
+      "name": "down",
+      "status": "exited",
+      "pid": 297,
+      "port": 48141,
+      "config": {
+        "name": "down",
+        "grace_seconds": 10.0,
+        "finalize_delay_seconds": 0.3,
+        "ignore_sigterm": false,
+        "write_attempts": 3,
+        "write_timeout_seconds": 5.0
+      },
+      "error": null,
+      "started_at": "2026-12-02T20:24:31.437898+00:00",
+      "ready_at": "2026-12-02T20:24:32.427140+00:00",
+      "sigterm_at": "2026-12-02T20:24:33.681560+00:00",
+      "grace_deadline_at": "2026-12-02T20:24:43.681566+00:00",
+      "sigkill_at": null,
+      "exit_at": "2026-12-02T20:24:34.434778+00:00",
+      "exit_code": 0,
+      "exit_reason": "clean_exit_after_final_writes",
+      "finalize_started_at": "2026-12-02T20:24:33.681852+00:00",
+      "write_receipts": [
+        {
+          "target": "store",
+          "url": "http://127.0.0.1:47947",
+          "ok": true,
+          "attempts": 1,
+          "requested_at": "2026-12-02T20:24:34.069211+00:00",
+          "finished_at": "2026-12-02T20:24:34.128585+00:00",
+          "status_code": 200,
+          "latency_ms": 59.22,
+          "response": {
+            "ok": true,
+            "service": "store",
+            "receipt_seq": 1,
+            "received_at": "2026-12-02T20:24:34.126598+00:00"
+          },
+          "error": null
+        }
+      ],
+      "received_writes": [],
+      "report_received": true,
+      "events": [
+        {
+          "at": "2026-12-02T20:24:31.437925+00:00",
+          "event": "spawning",
+          "port": 48141,
+          "script": "/workspace/app/sample_service.py"
+        },
+        {
+          "at": "2026-12-02T20:24:31.447797+00:00",
+          "event": "process_spawned",
+          "pid": 297
+        },
+        {
+          "at": "2026-12-02T20:24:32.427173+00:00",
+          "event": "health_ok"
+        },
+        {
+          "at": "2026-12-02T20:24:33.681484+00:00",
+          "event": "scheduled",
+          "waiting_on_callers": [
+            "slow"
+          ]
+        },
+        {
+          "at": "2026-12-02T20:24:33.681553+00:00",
+          "event": "slot_acquired",
+          "parallel_limit": 3
+        },
+        {
+          "at": "2026-12-02T20:24:33.681587+00:00",
+          "event": "sigterm_sent",
+          "pid": 297,
+          "grace_seconds": 10.0,
+          "grace_deadline_at": "2026-12-02T20:24:43.681566+00:00"
+        },
+        {
+          "at": "2026-12-02T20:24:33.764686+00:00",
+          "event": "finalize_started",
+          "delay_seconds": 0.3
+        },
+        {
+          "at": "2026-12-02T20:24:34.160650+00:00",
+          "event": "report_received",
+          "receipts": 1,
+          "received": 0
+        },
+        {
+          "at": "2026-12-02T20:24:34.434819+00:00",
+          "event": "process_exited",
+          "exit_code": 0,
+          "exit_reason": "clean_exit_after_final_writes",
+          "grace_expired": false
+        }
+      ]
+    },
+    {
+      "name": "store",
+      "status": "exited",
+      "pid": 298,
+      "port": 47947,
+      "config": {
+        "name": "store",
+        "grace_seconds": 10.0,
+        "finalize_delay_seconds": 0.0,
+        "ignore_sigterm": false,
+        "write_attempts": 3,
+        "write_timeout_seconds": 5.0
+      },
+      "error": null,
+      "started_at": "2026-12-02T20:24:31.449643+00:00",
+      "ready_at": "2026-12-02T20:24:32.439945+00:00",
+      "sigterm_at": "2026-12-02T20:24:34.436102+00:00",
+      "grace_deadline_at": "2026-12-02T20:24:44.436106+00:00",
+      "sigkill_at": null,
+      "exit_at": "2026-12-02T20:24:34.821440+00:00",
+      "exit_code": 0,
+      "exit_reason": "clean_exit_after_final_writes",
+      "finalize_started_at": "2026-12-02T20:24:34.436438+00:00",
+      "write_receipts": [],
+      "received_writes": [
+        {
+          "seq": 1,
+          "received_at": "2026-12-02T20:24:34.126598+00:00",
+          "from": "down",
+          "to": "store",
+          "drill_id": "e5768face4a2",
+          "payload": {
+            "message": "last write from down",
+            "nonce": "f6d79aa9905da8f7",
+            "seq": 1
+          }
+        }
+      ],
+      "report_received": true,
+      "events": [
+        {
+          "at": "2026-12-02T20:24:31.449676+00:00",
+          "event": "spawning",
+          "port": 47947,
+          "script": "/workspace/app/sample_service.py"
+        },
+        {
+          "at": "2026-12-02T20:24:31.460325+00:00",
+          "event": "process_spawned",
+          "pid": 298
+        },
+        {
+          "at": "2026-12-02T20:24:32.439972+00:00",
+          "event": "health_ok"
+        },
+        {
+          "at": "2026-12-02T20:24:34.436067+00:00",
+          "event": "scheduled",
+          "waiting_on_callers": [
+            "down"
+          ]
+        },
+        {
+          "at": "2026-12-02T20:24:34.436097+00:00",
+          "event": "slot_acquired",
+          "parallel_limit": 3
+        },
+        {
+          "at": "2026-12-02T20:24:34.436126+00:00",
+          "event": "sigterm_sent",
+          "pid": 298,
+          "grace_seconds": 10.0,
+          "grace_deadline_at": "2026-12-02T20:24:44.436106+00:00"
+        },
+        {
+          "at": "2026-12-02T20:24:34.517727+00:00",
+          "event": "finalize_started",
+          "delay_seconds": 0.0
+        },
+        {
+          "at": "2026-12-02T20:24:34.546084+00:00",
+          "event": "report_received",
+          "receipts": 0,
+          "received": 1
+        },
+        {
+          "at": "2026-12-02T20:24:34.821477+00:00",
+          "event": "process_exited",
+          "exit_code": 0,
+          "exit_reason": "clean_exit_after_final_writes",
+          "grace_expired": false
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-12-02T20:24:31.403823+00:00",
+      "event": "drill_created",
+      "service_count": 4,
+      "edge_count": 2,
+      "parallel_limit": 3
+    },
+    {
+      "at": "2026-12-02T20:24:31.408448+00:00",
+      "event": "pipeline_started",
+      "orchestrator_base_url": "http://127.0.0.1:8000"
+    },
+    {
+      "at": "2026-12-02T20:24:32.454838+00:00",
+      "event": "all_services_ready"
+    },
+    {
+      "at": "2026-12-02T20:24:32.456517+00:00",
+      "event": "shutdown_scheduler_started",
+      "parallel_limit": 3,
+      "initial_eligible": [
+        "slow",
+        "stubborn"
+      ]
+    },
+    {
+      "at": "2026-12-02T20:24:34.822866+00:00",
+      "event": "completed",
+      "exited_count": 4
+    }
+  ]
+}

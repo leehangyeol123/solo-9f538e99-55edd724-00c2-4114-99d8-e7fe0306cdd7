@@ -1,0 +1,31 @@
+{
+  "service": "alpha",
+  "pid": 416,
+  "finalize": {
+    "started_at": "2026-12-02T20:28:25.988030+00:00",
+    "finished_at": "2026-12-02T20:28:26.311612+00:00",
+    "ok": true,
+    "error": null
+  },
+  "receipts": [
+    {
+      "target": "beta",
+      "url": "http://127.0.0.1:43309",
+      "ok": true,
+      "attempts": 1,
+      "requested_at": "2026-12-02T20:28:26.251700+00:00",
+      "finished_at": "2026-12-02T20:28:26.311598+00:00",
+      "status_code": 200,
+      "latency_ms": 59.77,
+      "response": {
+        "ok": true,
+        "service": "beta",
+        "receipt_seq": 1,
+        "received_at": "2026-12-02T20:28:26.310312+00:00"
+      },
+      "error": null
+    }
+  ],
+  "received_writes": [],
+  "sent_at": "2026-12-02T20:28:26.311621+00:00"
+}

@@ -1,0 +1,6 @@
+[sample:down pid=273 2026-12-02T20:23:53.128796+00:00] 启动样例服务 port=56303 deps=['store'] ignore_sigterm=False drill=541905db976c
+[sample:down pid=273 2026-12-02T20:23:54.447630+00:00] 收到关停信号，开始收尾：delay=0.3s, 依赖=['store']
+[sample:down pid=273 2026-12-02T20:23:54.506830+00:00] 收尾延时 0.3s（模拟刷盘/在途请求排空）
+[sample:down pid=273 2026-12-02T20:23:54.868743+00:00] 写入依赖 store 成功（attempt=1, status=200, 60.65ms, 回执={'ok': True, 'service': 'store', 'receipt_seq': 1, 'received_at': '2026-12-02T20:23:54.867283+00:00'}）
+[sample:down pid=273 2026-12-02T20:23:54.899969+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:down pid=273 2026-12-02T20:23:55.005118+00:00] 样例服务退出 finalize_ok=True

@@ -1,0 +1,3 @@
+[sample:slow pid=271 2026-12-02T20:23:52.995582+00:00] 启动样例服务 port=38271 deps=['down'] ignore_sigterm=False drill=541905db976c
+[sample:slow pid=271 2026-12-02T20:23:53.237877+00:00] 收到关停信号，开始收尾：delay=6.0s, 依赖=['down']
+[sample:slow pid=271 2026-12-02T20:23:53.311196+00:00] 收尾延时 6.0s（模拟刷盘/在途请求排空）

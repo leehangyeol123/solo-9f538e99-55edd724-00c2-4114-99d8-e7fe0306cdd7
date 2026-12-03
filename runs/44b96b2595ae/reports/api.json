@@ -1,0 +1,68 @@
+{
+  "service": "api",
+  "pid": 264,
+  "finalize": {
+    "started_at": "2026-12-02T20:23:50.613710+00:00",
+    "finished_at": "2026-12-02T20:23:51.356936+00:00",
+    "ok": true,
+    "error": null
+  },
+  "receipts": [
+    {
+      "target": "db",
+      "url": "http://127.0.0.1:45235",
+      "ok": true,
+      "attempts": 1,
+      "requested_at": "2026-12-02T20:23:51.299860+00:00",
+      "finished_at": "2026-12-02T20:23:51.356914+00:00",
+      "status_code": 200,
+      "latency_ms": 56.9,
+      "response": {
+        "ok": true,
+        "service": "db",
+        "receipt_seq": 1,
+        "received_at": "2026-12-02T20:23:51.355222+00:00"
+      },
+      "error": null
+    }
+  ],
+  "received_writes": [
+    {
+      "seq": 1,
+      "received_at": "2026-12-02T20:23:49.570165+00:00",
+      "from": "worker",
+      "to": "api",
+      "drill_id": "44b96b2595ae",
+      "payload": {
+        "message": "last write from worker",
+        "nonce": "7f157bf58a1a217c",
+        "seq": 1
+      }
+    },
+    {
+      "seq": 2,
+      "received_at": "2026-12-02T20:23:49.985346+00:00",
+      "from": "web",
+      "to": "api",
+      "drill_id": "44b96b2595ae",
+      "payload": {
+        "message": "last write from web",
+        "nonce": "9236f2269e271230",
+        "seq": 1
+      }
+    },
+    {
+      "seq": 3,
+      "received_at": "2026-12-02T20:23:50.361590+00:00",
+      "from": "ingest",
+      "to": "api",
+      "drill_id": "44b96b2595ae",
+      "payload": {
+        "message": "last write from ingest",
+        "nonce": "fc999bebb6d02dbe",
+        "seq": 1
+      }
+    }
+  ],
+  "sent_at": "2026-12-02T20:23:51.356947+00:00"
+}

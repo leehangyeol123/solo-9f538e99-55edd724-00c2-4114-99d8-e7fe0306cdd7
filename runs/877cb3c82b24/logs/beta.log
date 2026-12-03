@@ -1,0 +1,9 @@
+[sample:beta pid=418 2026-12-02T20:28:25.823898+00:00] 启动样例服务 port=43309 deps=[] ignore_sigterm=False drill=877cb3c82b24
+[sample:beta pid=418 2026-12-02T20:28:26.310332+00:00] 收到最后一笔写入 from=alpha seq=1
+[sample:beta pid=418 2026-12-02T20:28:27.132032+00:00] 收到 SIGTERM，开始收尾：delay=0.1s, 依赖=[]
+[sample:beta pid=418 2026-12-02T20:28:27.215914+00:00] 收尾延时 0.1s（模拟刷盘/在途请求排空）
+[sample:beta pid=418 2026-12-02T20:28:27.345400+00:00] 回传报告失败 status=404 attempt=1
+[sample:beta pid=418 2026-12-02T20:28:27.551318+00:00] 回传报告失败 status=404 attempt=2
+[sample:beta pid=418 2026-12-02T20:28:27.911854+00:00] 回传报告失败 status=404 attempt=3
+[sample:beta pid=418 2026-12-02T20:28:27.911895+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:beta pid=418 2026-12-02T20:28:28.052082+00:00] 样例服务退出 finalize_ok=True

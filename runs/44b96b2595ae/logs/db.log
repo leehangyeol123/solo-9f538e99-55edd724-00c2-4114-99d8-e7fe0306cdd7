@@ -1,0 +1,5 @@
+[sample:db pid=265 2026-12-02T20:23:48.590649+00:00] 启动样例服务 port=45235 deps=[] ignore_sigterm=False drill=44b96b2595ae
+[sample:db pid=265 2026-12-02T20:23:51.355257+00:00] 收到最后一笔写入 from=api seq=1
+[sample:db pid=265 2026-12-02T20:23:51.667601+00:00] 收到关停信号，开始收尾：delay=0.0s, 依赖=[]
+[sample:db pid=265 2026-12-02T20:23:51.761627+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:db pid=265 2026-12-02T20:23:51.930890+00:00] 样例服务退出 finalize_ok=True

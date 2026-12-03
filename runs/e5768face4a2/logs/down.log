@@ -1,0 +1,6 @@
+[sample:down pid=297 2026-12-02T20:24:32.195403+00:00] 启动样例服务 port=48141 deps=['store'] ignore_sigterm=False drill=e5768face4a2
+[sample:down pid=297 2026-12-02T20:24:33.681884+00:00] 收到 SIGTERM，开始收尾：delay=0.3s, 依赖=['store']
+[sample:down pid=297 2026-12-02T20:24:33.767935+00:00] 收尾延时 0.3s（模拟刷盘/在途请求排空）
+[sample:down pid=297 2026-12-02T20:24:34.128531+00:00] 写入依赖 store 成功（attempt=1, status=200, 59.22ms, 回执={'ok': True, 'service': 'store', 'receipt_seq': 1, 'received_at': '2026-12-02T20:24:34.126598+00:00'}）
+[sample:down pid=297 2026-12-02T20:24:34.164200+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:down pid=297 2026-12-02T20:24:34.325559+00:00] 样例服务退出 finalize_ok=True

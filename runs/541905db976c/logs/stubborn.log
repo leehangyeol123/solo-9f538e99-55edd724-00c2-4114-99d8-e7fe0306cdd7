@@ -1,0 +1,2 @@
+[sample:stubborn pid=272 2026-12-02T20:23:52.972887+00:00] 启动样例服务 port=43697 deps=[] ignore_sigterm=True drill=541905db976c
+[sample:stubborn pid=272 2026-12-02T20:23:53.240095+00:00] 收到 SIGTERM，但配置为 ignore_sigterm，已忽略

@@ -1,0 +1,9 @@
+[sample:api pid=264 2026-12-02T20:23:48.470992+00:00] 启动样例服务 port=51629 deps=['db'] ignore_sigterm=False drill=44b96b2595ae
+[sample:api pid=264 2026-12-02T20:23:49.570208+00:00] 收到最后一笔写入 from=worker seq=1
+[sample:api pid=264 2026-12-02T20:23:49.985404+00:00] 收到最后一笔写入 from=web seq=2
+[sample:api pid=264 2026-12-02T20:23:50.361621+00:00] 收到最后一笔写入 from=ingest seq=3
+[sample:api pid=264 2026-12-02T20:23:50.613749+00:00] 收到关停信号，开始收尾：delay=0.6s, 依赖=['db']
+[sample:api pid=264 2026-12-02T20:23:50.699022+00:00] 收尾延时 0.6s（模拟刷盘/在途请求排空）
+[sample:api pid=264 2026-12-02T20:23:51.356861+00:00] 写入依赖 db 成功（attempt=1, status=200, 56.9ms, 回执={'ok': True, 'service': 'db', 'receipt_seq': 1, 'received_at': '2026-12-02T20:23:51.355222+00:00'}）
+[sample:api pid=264 2026-12-02T20:23:51.388780+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:api pid=264 2026-12-02T20:23:51.554800+00:00] 样例服务退出 finalize_ok=True

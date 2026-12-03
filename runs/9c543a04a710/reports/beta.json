@@ -1,0 +1,26 @@
+{
+  "service": "beta",
+  "pid": 244,
+  "finalize": {
+    "started_at": "2026-12-02T20:23:21.762583+00:00",
+    "finished_at": "2026-12-02T20:23:21.944117+00:00",
+    "ok": true,
+    "error": null
+  },
+  "receipts": [],
+  "received_writes": [
+    {
+      "seq": 1,
+      "received_at": "2026-12-02T20:23:20.889877+00:00",
+      "from": "alpha",
+      "to": "beta",
+      "drill_id": "9c543a04a710",
+      "payload": {
+        "message": "last write from alpha",
+        "nonce": "b5403ebcad6ab13e",
+        "seq": 1
+      }
+    }
+  ],
+  "sent_at": "2026-12-02T20:23:21.944161+00:00"
+}

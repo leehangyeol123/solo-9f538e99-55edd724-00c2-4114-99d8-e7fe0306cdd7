@@ -1,0 +1,9 @@
+[sample:beta pid=244 2026-12-02T20:23:20.394111+00:00] 启动样例服务 port=48517 deps=[] ignore_sigterm=False drill=9c543a04a710
+[sample:beta pid=244 2026-12-02T20:23:20.889918+00:00] 收到最后一笔写入 from=alpha seq=1
+[sample:beta pid=244 2026-12-02T20:23:21.762620+00:00] 收到关停信号，开始收尾：delay=0.1s, 依赖=[]
+[sample:beta pid=244 2026-12-02T20:23:21.843304+00:00] 收尾延时 0.1s（模拟刷盘/在途请求排空）
+[sample:beta pid=244 2026-12-02T20:23:21.968803+00:00] 回传报告异常 attempt=1: ConnectError('All connection attempts failed')
+[sample:beta pid=244 2026-12-02T20:23:22.178405+00:00] 回传报告异常 attempt=2: ConnectError('All connection attempts failed')
+[sample:beta pid=244 2026-12-02T20:23:22.537847+00:00] 回传报告异常 attempt=3: ConnectError('All connection attempts failed')
+[sample:beta pid=244 2026-12-02T20:23:22.538433+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:beta pid=244 2026-12-02T20:23:22.738397+00:00] 样例服务退出 finalize_ok=True

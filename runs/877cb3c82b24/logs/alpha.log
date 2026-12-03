@@ -1,0 +1,9 @@
+[sample:alpha pid=416 2026-12-02T20:28:25.844026+00:00] 启动样例服务 port=53645 deps=['beta'] ignore_sigterm=False drill=877cb3c82b24
+[sample:alpha pid=416 2026-12-02T20:28:25.988077+00:00] 收到 SIGTERM，开始收尾：delay=0.2s, 依赖=['beta']
+[sample:alpha pid=416 2026-12-02T20:28:26.050882+00:00] 收尾延时 0.2s（模拟刷盘/在途请求排空）
+[sample:alpha pid=416 2026-12-02T20:28:26.311557+00:00] 写入依赖 beta 成功（attempt=1, status=200, 59.77ms, 回执={'ok': True, 'service': 'beta', 'receipt_seq': 1, 'received_at': '2026-12-02T20:28:26.310312+00:00'}）
+[sample:alpha pid=416 2026-12-02T20:28:26.340560+00:00] 回传报告失败 status=404 attempt=1
+[sample:alpha pid=416 2026-12-02T20:28:26.518056+00:00] 回传报告失败 status=404 attempt=2
+[sample:alpha pid=416 2026-12-02T20:28:26.878900+00:00] 回传报告失败 status=404 attempt=3
+[sample:alpha pid=416 2026-12-02T20:28:26.878947+00:00] 全部依赖写入均已收到成功回执，通知 uvicorn 停止并以 0 退出
+[sample:alpha pid=416 2026-12-02T20:28:27.018147+00:00] 样例服务退出 finalize_ok=True
